@@ -58,6 +58,13 @@ const normalizedScreenshots = screenshots?.map((screenshot, index) =>
               ))
           }
           {
+            isAhutong && (
+              <Button variant="outline" href="/projects/ahutong/ios/">
+                iOS下载
+              </Button>
+            )
+          }
+          {
             links.map((link) => (
               <Button
                 variant={link.name === "Website" ? "default" : "outline"}
