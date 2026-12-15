@@ -45,7 +45,6 @@ pnpm verify
 ## Docs
 
 - [架构说明](docs/architecture.md)
-- [服务器部署](docs/deployment.md)
 
 提交信息请遵循 [Conventional Commits](https://www.conventionalcommits.org/)，如 `feat(site): refine liquid glass experience`。
 

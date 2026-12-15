@@ -16,15 +16,66 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      artifact: ${{ steps.site.outputs.artifact-id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm and Node.js
+        uses: pnpm/setup@84cb39b217b10273981911c288cd62326dc7c6d2 # v2.0.2
+        with:
+          runtime: node@24
+          cache: true
+          install: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify source and production build
+        run: pnpm verify
+
+      - name: Package static site
+        run: |
+          set -euo pipefail
+          if find dist ! -type f ! -type d -print -quit | grep -q .; then
+            echo "Unexpected link or special file in dist" >&2
+            exit 1
+          fi
+          tar -C dist -czf "$RUNNER_TEMP/openahu-site.tar.gz" .
+
+      - name: Save static site
+        id: site
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: openahu-site-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/openahu-site.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
   deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    permissions: {}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
       name: production
       url: https://openahu.org
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download verified site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          path: ${{ runner.temp }}/site
+          merge-multiple: true
+          digest-mismatch: error
 
       - name: Validate deployment configuration
         shell: bash
@@ -46,77 +97,71 @@ jobs:
             exit 1
           fi
 
-          if [[ "$DEPLOY_PATH" != /* || "$DEPLOY_PATH" == "/" || "$DEPLOY_PATH" == */ ]]; then
-            echo "DEPLOY_PATH must be an absolute, non-root path without a trailing slash" >&2
+          if [[ ! "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ||
+                ! "$DEPLOY_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ||
+                ! "$DEPLOY_PATH" =~ ^(/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*){2,}$ ]]; then
+            echo "Invalid deployment host, user or absolute site path" >&2
             exit 1
           fi
-
-      - name: Setup pnpm and Node.js
-        uses: pnpm/setup@84cb39b217b10273981911c288cd62326dc7c6d2 # v2.0.2
-        with:
-          runtime: node@24
-          cache: true
-          install: false
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Verify source and production build
-        run: pnpm verify
+          echo "::add-mask::$DEPLOY_PATH"
+          test -s "$RUNNER_TEMP/site/openahu-site.tar.gz"
 
       - name: Configure SSH
         shell: bash
         env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
-          install -m 700 -d "$RUNNER_TEMP/openahu-ssh"
-          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/openahu-ssh/key"
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$RUNNER_TEMP/openahu-ssh/known_hosts"
-          chmod 600 "$RUNNER_TEMP/openahu-ssh/key"
-          chmod 644 "$RUNNER_TEMP/openahu-ssh/known_hosts"
-
-      - name: Package production build
-        shell: bash
-        run: tar -C dist -czf "$RUNNER_TEMP/openahu-site.tar.gz" .
+          umask 077
+          ssh_dir="$RUNNER_TEMP/openahu-ssh"
+          mkdir "$ssh_dir"
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > "$ssh_dir/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | tr -d '\r' > "$ssh_dir/known_hosts"
+          unset DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS
+          ssh-keygen -y -P '' -f "$ssh_dir/key" > /dev/null
+          host="$DEPLOY_HOST"
+          if [[ "$DEPLOY_PORT" != 22 ]]; then
+            host="[$host]:$DEPLOY_PORT"
+          fi
+          if ! ssh-keygen -F "$host" -f "$ssh_dir/known_hosts" > /dev/null; then
+            echo "No trusted host key for the configured host and port" >&2
+            exit 1
+          fi
+          cat > "$ssh_dir/config" <<CONFIG
+          Host production
+            HostName $DEPLOY_HOST
+            Port $DEPLOY_PORT
+            User $DEPLOY_USER
+            IdentityFile $ssh_dir/key
+            IdentitiesOnly yes
+            BatchMode yes
+            ConnectTimeout 15
+            StrictHostKeyChecking yes
+            UserKnownHostsFile $ssh_dir/known_hosts
+            GlobalKnownHostsFile /dev/null
+          CONFIG
 
       - name: Upload production archive
         shell: bash
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
         run: |
           set -euo pipefail
-          archive="openahu-${GITHUB_SHA}-${GITHUB_RUN_ATTEMPT}.tar.gz"
-          scp \
-            -P "$DEPLOY_PORT" \
-            -i "$RUNNER_TEMP/openahu-ssh/key" \
-            -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="$RUNNER_TEMP/openahu-ssh/known_hosts" \
-            "$RUNNER_TEMP/openahu-site.tar.gz" \
-            "$DEPLOY_USER@$DEPLOY_HOST:$archive"
+          archive="openahu-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz"
+          scp -F "$RUNNER_TEMP/openahu-ssh/config" \
+            "$RUNNER_TEMP/site/openahu-site.tar.gz" "production:$archive"
 
       - name: Activate release atomically
         shell: bash
         env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
         run: |
           set -euo pipefail
-          archive="openahu-${GITHUB_SHA}-${GITHUB_RUN_ATTEMPT}.tar.gz"
-          release_id="${GITHUB_SHA}-${GITHUB_RUN_ATTEMPT}"
-          ssh \
-            -p "$DEPLOY_PORT" \
-            -i "$RUNNER_TEMP/openahu-ssh/key" \
-            -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="$RUNNER_TEMP/openahu-ssh/known_hosts" \
-            "$DEPLOY_USER@$DEPLOY_HOST" \
+          release_id="openahu-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          archive="$release_id.tar.gz"
+          ssh -F "$RUNNER_TEMP/openahu-ssh/config" production \
             bash -s -- "$DEPLOY_PATH" "$release_id" "$archive" <<'REMOTE'
           set -euo pipefail
 
@@ -141,7 +186,9 @@ jobs:
             exit 1
           fi
 
-          mkdir -p "$release_path"
+          test ! -L "$releases_path"
+          mkdir -p "$releases_path"
+          mkdir "$release_path"
           tar -xzf "$archive_path" -C "$release_path"
 
           test -f "$release_path/index.html"
@@ -151,7 +198,8 @@ jobs:
           test -f "$release_path/projects/ahutong/changelog/index.html"
           test -f "$release_path/waitlist/index.html"
 
-          ln -sfn "$release_path" "$next_link"
+          test ! -e "$next_link" || test -L "$next_link"
+          ln -sfnT "$release_path" "$next_link"
           mv -Tf "$next_link" "$deploy_path"
           REMOTE
 
@@ -176,19 +224,10 @@ jobs:
       - name: Keep the 10 most recent releases
         shell: bash
         env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
         run: |
           set -euo pipefail
-          ssh \
-            -p "$DEPLOY_PORT" \
-            -i "$RUNNER_TEMP/openahu-ssh/key" \
-            -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="$RUNNER_TEMP/openahu-ssh/known_hosts" \
-            "$DEPLOY_USER@$DEPLOY_HOST" \
+          ssh -F "$RUNNER_TEMP/openahu-ssh/config" production \
             bash -s -- "$DEPLOY_PATH" <<'REMOTE'
           set -euo pipefail
 
@@ -210,7 +249,8 @@ jobs:
               ;;
           esac
 
-          find "$releases_path" \
+          find "$releases_path" -regextype posix-extended \
+            -regex '.*/openahu-[0-9a-f]{40}-[0-9]+-[0-9]+' \
             -mindepth 1 \
             -maxdepth 1 \
             -type d \
@@ -226,7 +266,7 @@ jobs:
 
                 case "$stale_release" in
                   "$releases_path"/*)
-                    echo "Removing stale release: $stale_release"
+                    echo "Removing stale release: ${stale_release##*/}"
                     rm -rf -- "$stale_release"
                     ;;
                   *)
@@ -236,3 +276,8 @@ jobs:
                 esac
               done
           REMOTE
+
+      - name: Remove temporary SSH files
+        if: always()
+        shell: bash
+        run: rm -f -- "$RUNNER_TEMP/openahu-ssh/"{config,key,known_hosts}
