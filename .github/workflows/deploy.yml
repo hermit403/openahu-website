@@ -62,9 +62,6 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Verify source and production build
-        env:
-          PUBLIC_IOS_WAITLIST_FORM_URL: ${{ vars.PUBLIC_IOS_WAITLIST_FORM_URL }}
-          PUBLIC_AHUTONG_IOS_IPA_URL: ${{ vars.PUBLIC_AHUTONG_IOS_IPA_URL }}
         run: pnpm verify
 
       - name: Configure SSH

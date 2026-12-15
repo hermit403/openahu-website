@@ -3,8 +3,8 @@ import { getCollection, render } from "astro:content";
 import Layout from "../../layouts/Layout.astro";
 import Button from "../../components/ui/Button.astro";
 import { ArrowLeftIcon } from "@radix-ui/react-icons";
+import { ahutong } from "../../config/ahutong";
 import TechStack from "../../components/common/TechStack.astro";
-import AhutongAccess from "../../components/ahutong/AhutongAccess.astro";
 
 export async function getStaticPaths() {
   const projects = await getCollection("projects");
@@ -29,7 +29,7 @@ const normalizedScreenshots = screenshots?.map((screenshot, index) =>
 );
 ---
 
-<Layout title={`${title} - OpenAHU Project`}>
+<Layout title={`${title} - OpenAHU Project`} description={desc}>
   <div class="container mx-auto max-w-4xl px-4 py-16">
     <Button variant="ghost" size="sm" href="/" class="mb-8">
       <ArrowLeftIcon className="mr-2 h-4 w-4" /> 返回首页
@@ -46,7 +46,14 @@ const normalizedScreenshots = screenshots?.map((screenshot, index) =>
           <TechStack technologies={techstack} class="flex-wrap" />
         </div>
 
-        <div class="flex flex-wrap gap-3 pt-4">
+        <div
+          class:list={[
+            "gap-3 pt-4",
+            isAhutong
+              ? "grid grid-cols-2 sm:flex sm:flex-wrap"
+              : "flex flex-wrap",
+          ]}
+        >
           {
             downloadUrl !== undefined &&
               (downloadUrl ? (
@@ -59,9 +66,14 @@ const normalizedScreenshots = screenshots?.map((screenshot, index) =>
           }
           {
             isAhutong && (
-              <Button variant="outline" href="/projects/ahutong/ios/">
-                iOS下载
-              </Button>
+              <>
+                <Button variant="outline" href={ahutong.testFlightUrl}>
+                  iOS TestFlight
+                </Button>
+                <Button variant="outline" href="#history">
+                  更新日志
+                </Button>
+              </>
             )
           }
           {
@@ -77,9 +89,17 @@ const normalizedScreenshots = screenshots?.map((screenshot, index) =>
             ))
           }
         </div>
+        {
+          isAhutong && (
+            <a
+              class="inline-flex py-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+              href="/projects/ahutong/ios/"
+            >
+              iPhone 和 iPad 安装说明
+            </a>
+          )
+        }
       </div>
-
-      {isAhutong && <AhutongAccess />}
 
       {
         normalizedScreenshots && normalizedScreenshots.length > 0 && (

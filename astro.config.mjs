@@ -4,6 +4,10 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   site: "https://openahu.org",
+  redirects: {
+    "/waitlist/": "/projects/ahutong/ios/",
+    "/projects/ahutong/changelog/": "/projects/ahutong/#history",
+  },
   integrations: [react()],
   vite: {
     plugins: [tailwindcss()],
