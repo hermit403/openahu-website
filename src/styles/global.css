@@ -748,6 +748,7 @@ body {
 
 /* Markdown content */
 .markdown-content {
+  overflow-wrap: anywhere;
   color: var(--color-foreground);
   line-height: 1.75;
 }
@@ -757,11 +758,23 @@ body {
 }
 
 .markdown-content :where(h2, h3, h4) {
+  scroll-margin-top: 6rem;
   color: var(--color-foreground);
   font-weight: 700;
   line-height: 1.2;
   margin-top: 2rem;
   margin-bottom: 0.75rem;
+}
+
+.markdown-content details {
+  margin-block: 1.5rem;
+  border-block: 1px solid var(--color-border);
+  padding-block: 1rem;
+}
+
+.markdown-content summary {
+  cursor: pointer;
+  font-weight: 500;
 }
 
 .markdown-content h2 {

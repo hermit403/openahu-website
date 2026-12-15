@@ -1,0 +1,57 @@
+name: Check AHUTong changelog
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  ASTRO_TELEMETRY_DISABLED: 1
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@84cb39b217b10273981911c288cd62326dc7c6d2 # v2.0.2
+        with:
+          runtime: node@24
+          install: false
+      - name: Read public Android releases
+        id: sync
+        run: |
+          pnpm sync:changelog
+          git diff --check
+          git diff -- src/content/projects/ahutong.md > "$RUNNER_TEMP/ahutong.patch"
+          if test -s "$RUNNER_TEMP/ahutong.patch"; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Android 更新日志已同步。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Check the updated site
+        if: steps.sync.outputs.changed == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm verify
+      - name: Save verified changes for a manual PR
+        if: steps.sync.outputs.changed == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ahutong-changelog
+          path: ${{ runner.temp }}/ahutong.patch
+          if-no-files-found: error
+          retention-days: 14
+      - name: Report result
+        if: always()
+        run: |
+          if [[ "${{ job.status }}" != "success" ]]; then
+            echo "官网同步或验证失败。客户端发布结果不受影响，请检查上方失败步骤。" >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "${{ steps.sync.outputs.changed }}" == "true" ]]; then
+            echo "检测到新日志，验证已通过。请审阅 ahutong-changelog 补丁并手动提交 PR。" >> "$GITHUB_STEP_SUMMARY"
+          fi
