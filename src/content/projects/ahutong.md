@@ -1,6 +1,6 @@
 ---
 title: "安大通"
-desc: "在安大通查课表、看成绩、刷校园卡。由安徽大学学生开发，支持 Android 和 iOS。"
+desc: "安大通是一个立足于安徽大学，由安徽大学学生自主开发的集校园一卡通、电子课表、成绩查询、考试查询等实用功能于一体的App"
 downloadUrl: "https://openahu.org/download/ahutong.apk"
 screenshots:
   - src: "/images/projects/ahutong/preview.png"
@@ -17,6 +17,16 @@ links:
   - name: "GitHub"
     url: "https://github.com/OpenAHU/AHUTong"
 ---
+
+安大通是一款专为安徽大学师生设计的校园生活服务应用。它集成了校园卡服务、教务系统查询（课表、成绩、考试）、生活缴费等功能。Android 与 iOS 客户端分别使用原生技术构建，共享 Rust 校园数据能力。
+
+安大通正在建设 AIO（All in One）仓库，用于统一管理不同平台的客户端。目前仓库已接入 Android、HarmonyOS、iOS 和 macOS 子仓。
+
+Android 客户端采用 MVVM 架构，UI 使用 Jetpack Compose 和 Material 3，以 Kotlin 为主并包含少量 Java 代码；核心校园数据能力由 Rust SDK 提供，经 JNI 接入 Android，并使用 Tokio、Axum 和 Reqwest 实现本地服务及网络访问。
+
+iOS 客户端使用 Swift 和 SwiftUI，支持课表、校园卡等功能，可通过 [TestFlight 安装](/projects/ahutong/ios/)。HarmonyOS 与 macOS 客户端进展以各平台仓库为准。
+
+同时，基于 Tauri 的 AHUTong-Tauri 正在规划中，一套代码，多端适配（Android/iOS/...）
 
 <h2 id="history">Android 更新日志</h2>
 
