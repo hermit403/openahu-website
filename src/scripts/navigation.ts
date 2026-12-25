@@ -245,10 +245,11 @@ const setupIndicatorDrag = (nav: HTMLElement) => {
     const maxX = dragTargets[dragTargets.length - 1].x;
     const rawX = originX + dx;
 
+    const maxOverscroll = window.innerWidth < 480 ? 8 : 13;
     if (rawX < minX) {
-      currentX = minX - resistOverscroll(minX - rawX, 14);
+      currentX = minX - resistOverscroll(minX - rawX, maxOverscroll);
     } else if (rawX > maxX) {
-      currentX = maxX + resistOverscroll(rawX - maxX, 14);
+      currentX = maxX + resistOverscroll(rawX - maxX, maxOverscroll);
     } else {
       currentX = rawX;
     }
@@ -386,10 +387,44 @@ const setupIndicatorDrag = (nav: HTMLElement) => {
     }
   };
 
+  const abortActiveDrag = () => {
+    if (activePointerId === null) return;
+    const pointerId = activePointerId;
+    activePointerId = null;
+    try {
+      if (nav.hasPointerCapture(pointerId)) {
+        nav.releasePointerCapture(pointerId);
+      }
+    } catch {
+      // Ignore
+    }
+    clearDragState(nav);
+    emitLiquidMotion(nav, { release: true });
+    const activeLink = getCurrentLink(nav);
+    if (activeLink) {
+      const target = {
+        x: activeLink.offsetLeft,
+        width: activeLink.offsetWidth,
+      };
+      indicatorStates.set(nav, target);
+      indicator.style.transformOrigin = "left center";
+      dragHandle.style.transformOrigin = "left center";
+      renderIndicator(indicator, dragHandle, target);
+    }
+  };
+
   nav.addEventListener("pointerdown", onPointerDown, { capture: true });
   nav.addEventListener("pointermove", onPointerMove, { passive: true });
   nav.addEventListener("pointerup", (e) => finishDrag(e, false));
   nav.addEventListener("pointercancel", (e) => finishDrag(e, true));
+  nav.addEventListener("lostpointercapture", (e) => finishDrag(e, true));
+  window.addEventListener("pointerup", (e) => finishDrag(e, false), {
+    passive: true,
+  });
+  window.addEventListener("pointercancel", (e) => finishDrag(e, true), {
+    passive: true,
+  });
+  window.addEventListener("blur", abortActiveDrag, { passive: true });
   nav.addEventListener("dragstart", preventNativeGesture, { capture: true });
   nav.addEventListener("contextmenu", preventNativeGesture, { capture: true });
 };
@@ -613,3 +648,5 @@ if (document.readyState === "loading") {
 } else {
   refreshNavigation(false);
 }
+
+void document.fonts?.ready.then(() => refreshNavigation(false));
