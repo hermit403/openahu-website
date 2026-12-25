@@ -9,6 +9,11 @@ import LiquidContainer from "../ui/LiquidContainer";
 <header
   class="sticky top-4 z-50 mt-4 mx-auto w-[min(92%,64rem)] transition-all duration-300"
 >
+  <canvas
+    class="header-snow-cap"
+    data-header-snow
+    transition:persist="site-header-snow"
+    aria-hidden="true"></canvas>
   <LiquidContainer
     client:load
     transition:persist="site-header"
@@ -18,7 +23,11 @@ import LiquidContainer from "../ui/LiquidContainer";
     interactive
     interactionMode="hover-press"
     interactionTarget="[data-route-drag-handle], [data-route-link][aria-current='page']"
-    elasticity={0.06}
+    displacementScale={36}
+    blurAmount={0.055}
+    saturation={148}
+    aberrationIntensity={1.5}
+    elasticity={0.032}
     radius={28}
     className="h-14 rounded-[1.75rem]"
     padding="0"

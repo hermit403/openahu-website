@@ -209,6 +209,11 @@ const {
   >
     <div class="ambient-background" aria-hidden="true"></div>
     <div class="global-mouse-light" aria-hidden="true"></div>
+    <canvas
+      class="snow-canvas"
+      data-snow-canvas
+      transition:persist="site-snow"
+      aria-hidden="true"></canvas>
     <Header />
     <main transition:name="page-content" class="flex-grow relative z-10">
       <slot />
@@ -217,6 +222,7 @@ const {
     <script>
       import "../scripts/motion";
       import "../scripts/navigation";
+      import "../scripts/snow";
     </script>
   </body>
 </html>
