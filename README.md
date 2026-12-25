@@ -6,7 +6,7 @@ OpenAHU 官方网站
 
 ## Development
 
-需要 Node.js `>=22.12.0` 与 pnpm `11.23.0`。
+需要 Node.js `>=22.23.4` 与 pnpm `11.23.0`。
 
 ```bash
 pnpm install
@@ -38,7 +38,7 @@ pnpm verify
 
 脚本只读 [Android Releases](https://github.com/OpenAHU/AHUTong-Android/releases)。它按构建提交匹配成功的 `publish.yml` 任务，从同一任务时间段内的版本回写提交读取 `versionCode`。缺少或冲突的记录会中止写入，客户端发布结果不受影响。无需签名文件、部署凭据或跨仓库令牌。
 
-- `src/content/projects/ahutong.md` 的 `android:releases` 标记内由脚本维护，从 v3.4.8 起按版本倒序排列。最新预览版单独显示。历史记录与其他平台内容放在标记外。
+- `src/content/projects/ahutong.md` 的 `android:releases` 标记内由脚本维护，从 v3.4.8 起按版本倒序排列。最新预览版单独显示。历史记录与 iOS 等其他平台更新日志放在标记外。
 - 同名热修复会更新原条目，较小的版本代码不会覆盖新记录。已核验的特殊发布可用 `pnpm sync:changelog --file /path/to/release.json` 单独导入。JSON 仅需字符串 `platform`（Android）、`versionName`、`releaseBranch`、`releaseCommit`（40 位 SHA）、`body`（用户可见说明）和整数 `versionCode`。同一提交的手工记录优先，勿传入私密配置。
 - `Check AHUTong changelog` 每六小时或手动执行。检测到差异后构建并生成 `ahutong-changelog` 补丁，保留 14 天。维护者从最新 main 创建分支，执行上述命令或审阅后运行 `git apply ahutong.patch`，只提交项目 Markdown 并手动发起 PR。合并前确认 CI 通过。工作流没有写入或审批权限。
 

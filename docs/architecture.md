@@ -30,7 +30,7 @@ Header 立即水合 ── 导航、主题、玻璃指针反馈
 Anime.js      ── 入场与路由指示器动画
 ```
 
-首页与关于页通过 Astro Client Router 切换。Header 使用持久化过渡，导航指示器先完成玻璃滑动，再触发客户端导航；页面内容使用独立的 `page-content` View Transition。
+首页与关于页通过 Astro Client Router 切换。Header、全站飘雪画布与导航栏积雪画布均使用持久化过渡；导航滑块支持点击与拖拽弹性切换，页面内容使用独立的 `page-content` View Transition。
 
 ## 资源策略
 
@@ -43,14 +43,14 @@ Anime.js      ── 入场与路由指示器动画
 ## 质量边界
 
 - TypeScript 使用 Astro strict 配置。
-- `pnpm verify` 串行执行 Astro 检查、ESLint 和生产构建。
-- `prefers-reduced-motion` 会关闭非必要动画、噪声漂移和指针光效。
+- `pnpm verify` 串行执行 `pnpm test`、Astro 检查、ESLint 和生产构建。
+- `prefers-reduced-motion` 会关闭非必要动画、飘雪循环、噪声漂移和指针光效。
 - 页面滚动条仅隐藏视觉轨道，不设置 `overflow: hidden`；滚轮、触控、键盘和程序化滚动继续可用。
 - `dist/`、`.astro/` 与历史根目录构建产物均不属于源码。
 
 ## 当前审计结论
 
-截至 2026-08-24，依赖均有直接用途，Astro 与 React 的边界合理，目录规模适合当前站点。维护复杂度主要集中在三个位置：
+截至 2026-12-25，站点基于 Astro 7.5、React 19、Tailwind CSS 4 与 Anime.js 4 运行，依赖均有直接用途，Astro 与 React 的边界合理。`src/scripts/snow.ts` 通过离屏精灵和导航栏积雪离屏缓存控制帧开销，并在页面隐藏或开启减弱动态效果时暂停渲染。维护复杂度主要集中在三个位置：
 
 1. `src/styles/global.css` 同时包含令牌、主题、过渡、Liquid Glass 和 Markdown 样式，仍可阅读，但已是后续最适合按领域拆分的文件。
 2. `src/components/ui/LiquidContainer.tsx` 需要兼容第三方玻璃组件的尺寸和指针状态，是必要但集中的交互复杂度。
